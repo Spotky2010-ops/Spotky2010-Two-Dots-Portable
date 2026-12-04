@@ -5,6 +5,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Two Dots — Portable Handheld Edition</title>
+  <meta name="theme-color" content="#24304c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Two Dots Portable" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/app-icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="./icons/app-icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1952,6 +1958,7 @@
           Active Screen: <b>${activeView.toUpperCase()}</b> • Volume: <b>${Math.round(masterVolume * 100)}%</b>
         </div>
         <button class="primary-pill-btn" onclick="closeModal()">Resume Game</button>
+        <button class="secondary-pill-btn" onclick="installPortableApp()">📲 Install Portable App</button>
         <button class="secondary-pill-btn" onclick="closeModal(); switchView('tech');">🧬 Open Tech Tree (${gameState.tp} TP)</button>
         <button class="secondary-pill-btn" onclick="closeModal(); switchView('map');">🏠 Return to Home Map</button>
         <button class="secondary-pill-btn" style="color:#eb5757;" onclick="resetAllProgress()">↺ Reset Console Save</button>
@@ -1961,6 +1968,36 @@
 
     function closeModal() {
       document.getElementById('screen-modal').classList.remove('open');
+    }
+
+    let deferredInstallPrompt = null;
+
+    window.addEventListener('beforeinstallprompt', event => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      showToast('Two Dots Portable installed!');
+    });
+
+    async function installPortableApp() {
+      if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
+        showToast('Two Dots Portable is already installed.');
+        return;
+      }
+
+      if (!deferredInstallPrompt) {
+        showToast('Use your browser menu to add this game to your home screen.');
+        return;
+      }
+
+      const installPrompt = deferredInstallPrompt;
+      deferredInstallPrompt = null;
+      await installPrompt.prompt();
+      const { outcome } = await installPrompt.userChoice;
+      showToast(outcome === 'accepted' ? 'Installing Two Dots Portable!' : 'Install cancelled.');
     }
 
     function handleDpad(dir) {
@@ -2761,6 +2798,13 @@
       syncHudDisplays();
       runBootSequence();
     });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./service-worker.js')
+          .catch(error => console.error('Offline game support could not be initialized:', error));
+      });
+    }
   </script>
 </body>
 </html>
